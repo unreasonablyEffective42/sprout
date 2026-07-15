@@ -1,0 +1,74 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+
+\begin{document}
+\begin{tikzpicture}[
+    node distance=8mm and 15mm,
+    >=Stealth,
+    flow/.style={-{Stealth[length=2.5mm]}, thick},
+    activity/.style={rectangle, rounded corners=2mm, draw, align=center, minimum width=45mm, minimum height=8mm},
+    decision/.style={diamond, draw, aspect=2, align=center, inner ysep=1mm, inner xsep=1.5mm},
+    term/.style={ellipse, draw, minimum width=16mm, minimum height=7mm, align=center},
+    lane/.style={draw, rounded corners=2mm, inner sep=5mm}
+]
+
+% Parser lane
+\node[term] (start) {Start};
+\node[activity, below=of start] (input) {Input source string};
+\node[activity, below=of input] (mklex) {Create \texttt{Lexer(src)}\\(\texttt{current = advance()})};
+\node[activity, below=of mklex] (callparse) {Call \texttt{parse(lex)}};
+\node[activity, below=of callparse] (peek) {\texttt{tok = lex.peek(0)}};
+\node[decision, below=of peek] (ptype) {Token kind?};
+
+\node[activity, below left=12mm and 20mm of ptype] (atomic) {Atomic token\\\texttt{return lex.next()}};
+\node[activity, below=21mm of ptype] (quote) {Quote token\\\texttt{return parseQuote(lex)}};
+\node[activity, below right=12mm and 20mm of ptype] (lparen) {\texttt{LPAREN}: consume \texttt{(}\\promote ident if needed\\dispatch special form or \texttt{parseList}};
+
+\node[activity, below=of lparen] (plist) {\texttt{parseList}: repeat \texttt{parse(lex)}\\until \texttt{RPAREN}; consume \texttt{)}};
+\node[activity, below=of plist] (ast) {Build AST / token tree};
+\node[term, below=of ast] (done) {Done};
+\node[activity, right=34mm of ptype] (perr) {Parser error\\(unexpected token,\\unterminated list, etc.)};
+
+% Lexer lane
+\node[activity, left=50mm of ptype] (advance) {\texttt{advance()} loop};
+\node[decision, below=of advance] (lclass) {Char class?};
+\node[activity, below left=11mm and 17mm of lclass] (skip) {Whitespace/comment\\skip and continue};
+\node[activity, below=19mm of lclass] (lextok) {Dispatch lexers:\\number/symbol/string/parens/\\quote/bool/arrow/colon/dot/\_};
+\node[activity, below right=11mm and 17mm of lclass] (eof) {End of input\\\texttt{return END}};
+\node[activity, right=of eof] (lerr) {Lexer error\\(invalid char/literal)};
+
+% Main flow
+\draw[flow] (start) -- (input);
+\draw[flow] (input) -- (mklex);
+\draw[flow] (mklex) -- (callparse);
+\draw[flow] (callparse) -- (peek);
+\draw[flow] (peek) -- (ptype);
+\draw[flow] (ptype) -- node[above left] {atomic} (atomic);
+\draw[flow] (ptype) -- node[right] {quote} (quote);
+\draw[flow] (ptype) -- node[above right] {\texttt{LPAREN}} (lparen);
+\draw[flow] (ptype.east) -- node[above] {other invalid} (perr.west);
+\draw[flow] (atomic) |- (ast.west);
+\draw[flow] (quote) -- (ast);
+\draw[flow] (lparen) -- (plist);
+\draw[flow] (plist) -- (ast);
+\draw[flow] (ast) -- (done);
+
+% Parser uses lexer
+\draw[flow] (mklex.east) .. controls +(22mm,0) and +(0,15mm) .. (advance.north);
+\draw[flow] (peek.west) -- ++(-16mm,0) |- (advance.east);
+\draw[flow] (advance) -- (lclass);
+\draw[flow] (lclass) -- node[above left] {ws/comment} (skip);
+\draw[flow] (skip) |- (advance.west);
+\draw[flow] (lclass) -- node[right] {token start} (lextok);
+\draw[flow] (lclass) -- node[above right] {EOF} (eof);
+\draw[flow] (lextok) |- (peek.west);
+\draw[flow] (eof) |- (peek.west);
+\draw[flow] (lclass.east) -- ++(14mm,0) |- node[pos=0.15,above] {invalid} (lerr.west);
+\draw[flow] (lerr) |- (perr.south);
+
+% Lanes (visual grouping)
+\node[lane, fit=(start)(input)(mklex)(callparse)(peek)(ptype)(atomic)(quote)(lparen)(plist)(ast)(done)(perr), label=above:{Parser activity}] {};
+\node[lane, fit=(advance)(lclass)(skip)(lextok)(eof)(lerr), label=above:{Lexer activity}] {};
+
+\end{tikzpicture}
+\end{document}

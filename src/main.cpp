@@ -142,9 +142,18 @@ void testLexArrow() {
 
 int main() {
     //    testLexArrow();
-    //    printParseReference();
+    printParseReference();
     //  testParse();
-    Lexer lex("(define f:(int->int) expr");
-    std::cout << parse(lex);
+    //
+    /*
+   std::string sources[5]{"(define f:(int->int) expr)",
+                          "(define f:(vec int 3) expr)", "(define f:int expr)",
+                          "(define f (x:int y:int->int) expr) ",
+                          "(define f (lambda (x:int y:int -> int) expr)"};
+   for (std::string src : sources) {
+       Lexer lex(src);
+       std::cout << src << std::endl << parse(lex) << std::endl;
+   }
+   */
     return 0;
 }
